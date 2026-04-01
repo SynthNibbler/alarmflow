@@ -1,20 +1,25 @@
+//bring in React library, two functions useState and useEffect
 import React, { useState, useEffect } from 'react';
+
+//bring in UI components from React Native
 import {
-  View,
+  View,             //container for layout
   Text,
   Button,
   FlatList,
-  TouchableOpacity,
+  TouchableOpacity, //makes tappable and dims on interact for feedback
   Switch,
-  StyleSheet,
-  Alert,
-  Platform,
+  StyleSheet,       //for defining styles in structured way
+  Alert,            //for native popups
+  Platform,         //checks for OS logic
 } from 'react-native';
+
+//component from library for date and time picker in UI
 import DateTimePicker from '@react-native-community/datetimepicker';
 
-
+//interface definition for the alarm batch that is set
 interface AlarmSet {
-  id: string;
+  id: string;            //unique identifier for each alarm batch
   start: string;           
   end: string;
   interval: number;        // minutes
@@ -22,50 +27,74 @@ interface AlarmSet {
   active: boolean;
 }
 
+//declares "main" React component and exports as the default export of file, no braces needed
 export default function App() {
-  const [alarms, setAlarms] = useState<AlarmSet[]>([]);
-  const [startTime, setStartTime] = useState<Date>(new Date());
+  const [alarms, setAlarms] = useState<AlarmSet[]>([]); //state: alarms as array of alarm batches, setAlarms is funct to update state
+  const [startTime, setStartTime] = useState<Date>(new Date()); //state: startTime, setStartTime is funct to update state, uses Date obj
+
+  //state: endTime, setEndTime is funct to update state, uses Date obj
   const [endTime, setEndTime] = useState<Date>(() => {
-    const d = new Date();
-    d.setHours(d.getHours() + 1);
+    const d = new Date();   //new date obj set to right now
+    d.setHours(d.getHours() + 1); //end time obj set to one hour from now
+
+    /*technical debt: --may not be a good idea
+    * might want to copy startTime obj to new obj and add
+    * the hour for endtime obj so they are derived together, but as separate obj
+    * still with just one 'right now' grab for start time obj
+    */
+
     return d;
   });
-  const [intervalMinutes, setIntervalMinutes] = useState<number>(10);
-  const [showStartPicker, setShowStartPicker] = useState<boolean>(false);
-  const [showEndPicker, setShowEndPicker] = useState<boolean>(false);
-  const [showIntervalPicker, setShowIntervalPicker] = useState<boolean>(false);
 
-    //guard against overlapping alarms
+
+
+  const [intervalMinutes, setIntervalMinutes] = useState<number>(10); //state: interval, setInterval is funct to update state starts at 10 min
+  const [showStartPicker, setShowStartPicker] = useState<boolean>(false); //state: showStartPicker, setShowStartPicker is funct to update state
+  const [showEndPicker, setShowEndPicker] = useState<boolean>(false); //state: showEndPicker, setShowEndPicker is funct to update state
+  const [showIntervalPicker, setShowIntervalPicker] = useState<boolean>(false);//state: showIntervalPicker, setShowIntervalPicker is funct to update state
+
+
+    //Ref obj from react, does not re-render when other actions cause
+    //re-render of App(), i.e. guards against overlapping alarms
     const lastFiredRef = React.useRef<Record<string, string>>({});
 
   // check every second
   useEffect(() => {
-    const interval = setInterval(() => {
-      const now = new Date();
+    const interval = setInterval(() => { //JS timer function, recalls at end of timer
+      const now = new Date(); //new date obj set to right now, every tie interval ticks
+
+      //convert now obj to toLocaleTimeString with no seconds
       const nowStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-     for(const set of alarms){
-         if(!set.active) continue;
+    //loop through each alarm batch
+     for(const set of alarms){      //set == each alarm batch currently being checked in array
+         if(!set.active) continue; //ignore switched off batches
 
-         //fire only once per minute to avoid overlapping alarms
-         if(now.getSeconds() !== 0) continue;
+         //fire only once per minute when seconds === 0, to avoid overlapping alarms
+         if(now.getSeconds() !== 0) continue; //skip when seconds not 0
 
-         if(nowStr === set.end){
+         if(nowStr === set.end){ //nowStr formated HH:MM is equal to end time string for alarm batch
 
              //checks the date so that alarm can fire each day
              const minuteKey = `${now.toDateString()} ${now.getHours()}:${now.getMinutes()}`;
 
-             //guards against overlapping alarms and re-firing within the same minute
-             if (lastFiredRef.current[set.id] !== minuteKey) {
-                 lastFiredRef.current[set.id] = minuteKey;
+             //checks guards against overlapping alarms and re-firing within the same minute
+             if (lastFiredRef.current[set.id] !== minuteKey) { //NOTE: minutes not zero padded here, okay as is
+                 lastFiredRef.current[set.id] = minuteKey;     //create key using exact time and date for guards
                    Alert.alert("Alarm!!!!", `Alarm set ended at ${set.end}`);
 
-             //option to turn off batch after endtime ring
-             //setAlarms(prev => prev.map(a => (a.id === set.id ? { ...a, active: false } : a)) );
+                //option to turn off batch after endtime rings
+                //setAlarms(prev => prev.map(a => (a.id === set.id ? { ...a, active: false } : a)) );
             }
         }
      }
-    }, 1000);
+ /* Critical Technical debt: JS timer will be unreliable as alarm.
+ * This time can cause drift or even a missed timer depending on OS behavior
+ * essentially leads to inconsistent firing or even a potential missed fire.
+ * OS level timer is possible fix.
+  */
+
+    }, 1000); //sets interval delay to 1000 ms
 
 
     return () => clearInterval(interval);
